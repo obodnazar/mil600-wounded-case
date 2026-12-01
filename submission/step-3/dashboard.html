@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кейс поранення · дашборд пілоту</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+    --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,0.10);
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+    --good: #0ca30c; --warn: #fab219; --serious: #ec835a; --critical: #d03b3b; --good-text: #006300;
+    --band-1: #e9e8e2; --band-2: #dcdbd3; --band-3: #cfcec5; --wash: rgba(42,120,214,0.10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+      --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+      --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --good-text: #0ca30c;
+      --band-1: #252523; --band-2: #2f2f2c; --band-3: #3a3a36; --wash: rgba(57,135,229,0.14);
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --good-text: #0ca30c;
+    --band-1: #252523; --band-2: #2f2f2c; --band-3: #3a3a36; --wash: rgba(57,135,229,0.14);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .viz-root { background: var(--page); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 14px 24px 24px; }
+  .note { font-size: 12px; color: var(--ink-2); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 10px; display: inline-block; margin-bottom: 10px; }
+  header.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  header.top h1 { font-size: 20px; font-weight: 500; margin: 0; color: var(--ink-2); }
+  header.top h1 span { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 10px; overflow: hidden; }
+  .seg button, .ghost { font: inherit; font-size: 13px; background: transparent; color: var(--ink-2); border: 0; padding: 7px 12px; cursor: pointer; min-height: 34px; }
+  .seg button + button { border-left: 1px solid var(--axis); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  .ghost { border: 1px solid var(--axis); border-radius: 10px; }
+  button:focus-visible { outline: 3px solid var(--s1); outline-offset: 2px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .layer { display: grid; grid-template-columns: 132px 1fr; gap: 12px; margin-top: 12px; align-items: stretch; }
+  .layer > h2 { margin: 0; font-size: 15px; font-weight: 500; color: var(--ink-2); padding-top: 10px; }
+  .layer > h2 small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 4px; line-height: 1.35; }
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 14px; padding: 12px 14px; position: relative; min-width: 0; }
+  .card h3 { margin: 0 0 6px; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+  .card .k { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+  .val { font-size: 26px; font-weight: 600; line-height: 1.1; }
+  .ctx { font-size: 12px; color: var(--ink-2); margin: 2px 0 4px; }
+  .status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-2); margin-left: 6px; font-weight: 500; vertical-align: middle; }
+  .status i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .rule { font-size: 11.8px; color: var(--ink-2); margin: 6px 0 0; line-height: 1.35; border-top: 1px solid var(--grid); padding-top: 6px; }
+  .rule b { color: var(--ink); font-weight: 600; }
+  .hero { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+  .hero .card h3 { font-size: 15px; }
+  .hero-val { font-size: 52px; font-weight: 600; line-height: 1; }
+  .hero-val small { font-size: 18px; font-weight: 500; color: var(--ink-2); }
+  .markers { list-style: none; padding: 0; margin: 6px 0 0; display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); }
+  .markers b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--s2); color: #fff; font-size: 11px; margin-right: 4px; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin: 4px 0 8px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
+  .rows { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+  .rows li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--grid); }
+  .rows li:last-child { border-bottom: 0; }
+  .rows li span:last-child { font-weight: 600; text-align: right; }
+  svg text { font-family: inherit; }
+  .tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ring); box-shadow: 0 6px 18px rgba(0,0,0,.12); border-radius: 10px; padding: 8px 10px; font-size: 12px; z-index: 10; display: none; max-width: 260px; }
+  .tip strong { font-size: 15px; display: block; }
+  .tip .line { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+  table.data { border-collapse: collapse; font-size: 12px; width: 100%; margin: 8px 0 16px; }
+  table.data th, table.data td { border-bottom: 1px solid var(--grid); padding: 4px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+  table.data th:first-child, table.data td:first-child { text-align: left; }
+  .tables { margin-top: 16px; }
+  .ops-num { font-size: 40px; font-weight: 600; line-height: 1.05; }
+  .alert { color: var(--critical); }
+  table.todo { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.todo th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--axis); padding: 6px; }
+  table.todo td { padding: 7px 6px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--critical); margin-right: 6px; }
+  .bullet-row { display: grid; grid-template-columns: 210px 1fr 90px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--grid); font-size: 13px; }
+  .bullet-row:last-child { border-bottom: 0; }
+  .bullet-row b { font-size: 18px; }
+  .decisions { font-size: 13px; line-height: 1.45; padding-left: 18px; margin: 4px 0 0; }
+  .decisions li { margin-bottom: 6px; }
+  @media (max-width: 1100px) { .grid4 { grid-template-columns: repeat(2, minmax(0,1fr)); } .hero { grid-template-columns: 1fr; } .layer { grid-template-columns: 1fr; } }
+  @media (max-width: 620px) { .grid4 { grid-template-columns: 1fr; } .wrap { padding: 12px 16px; } .bullet-row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <div class="note">Навчальний макет KSE MIL600. Не офіційний сервіс Міноборони. Усі числа, крім контексту скарг, вигадані для показу.</div>
+  <header class="top">
+    <h1 id="title">Кейс поранення · дашборд пілоту <span id="asof"></span></h1>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Для кого">
+        <button type="button" data-view="product" aria-pressed="true">Власник продукту · щотижня</button>
+        <button type="button" data-view="ops" aria-pressed="false">Супровід · щодня</button>
+        <button type="button" data-view="lead" aria-pressed="false">Керівництво · щомісяця</button>
+      </div>
+      <button type="button" class="ghost" id="toggle-table" aria-pressed="false">Таблиця</button>
+    </div>
+  </header>
+  <main id="view"></main>
+  <section class="tables" id="tables" hidden></section>
+</div>
+<div class="tip" id="tip" role="status"></div>
+</div>
+<script>
+// ── Дані: 16 тижнів умовного пілоту в трьох умовних групах. Вигадані. ──────────────────────
+const WEEKS = Array.from({length: 16}, (_, i) => i + 1);
+const MARKERS = [
+  {week: 5, n: 1, text: 'Навчання командирів і медслужби групи Б'},
+  {week: 9, n: 2, text: 'Увімкнено нагадування про строк довідки'},
+  {week: 12, n: 3, text: 'Чекліст ВЛК оновлено за причинами повернень'},
+];
+const M = {
+  U1: {layer: 'use', title: 'Кейси відкриваються самі з еПМК у 92% поранень', name: 'Кейс відкрито автоматично з еПМК', unit: '%', dir: 'up', target: 90,
+       v: [62,65,70,71,74,76,80,83,85,86,88,89,90,91,91,92], rule: 'нижче 90% два тижні → разом із власником МІС ЗСУ перевірити канал подій; резерв — ручне відкриття супроводом', markers: []},
+  U2: {layer: 'use', title: 'Лише 62% бійців заходять у кейс за перший тиждень — ціль 70% не досягнуто', name: 'Боєць відкрив «Мій кейс» за 7 днів', unit: '%', dir: 'up', target: 70,
+       v: [31,33,35,34,38,41,44,47,49,52,55,56,58,60,61,62], rule: 'нижче 70% → перевірити сповіщення й тексти першого екрана; маршрут без входу через супровід лишається', markers: []},
+  U3: {layer: 'use', title: 'Після навчання частини беруть задачі в роботу за день', name: 'Задачі частини взято в роботу ≤ 1 дня', unit: '%', dir: 'up', target: 85,
+       v: [58,60,59,61,63,72,76,79,81,83,84,85,86,86,87,88], rule: 'нижче 85% → навчання й регламент для груп нижче порогу; рейтингу частин не публікуємо', markers: [1]},
+  U4: {layer: 'use', title: 'Супровід веде без входу бійця 15% кейсів', name: 'Кейси без входу бійця веде супровід', unit: '%', dir: null, target: null,
+       v: [22,21,23,22,20,19,19,18,18,17,17,16,16,16,15,15], rule: 'ціль не ставимо: це спостереження; зростання → додати ресурс супроводу', markers: []},
+  P1: {layer: 'proc', title: 'Довідку вчасно видають у 93% випадків, після нагадувань', name: 'Довідка ≤ 5 днів від надходження', unit: '%', dir: 'up', target: 90,
+       v: [64,66,63,67,70,72,74,76,85,88,89,90,91,90,92,93], rule: 'нижче 90% два тижні → розібрати прострочки з частинами й начальниками медслужби', markers: [2]},
+  P2: {layer: 'proc', title: 'Одержувач підтверджує 96% передач документів', name: 'Передачі з підтвердженням одержувача', unit: '%', dir: 'up', target: 95,
+       v: [81,82,84,85,86,88,89,90,91,92,93,93,94,95,95,96], rule: 'нижче 95% → з власником СЕДО / МІС знайти, де губляться квитанції', markers: []},
+  P3: {layer: 'proc', title: 'Пакет ВЛК повний при направленні у 80% кейсів — до цілі 85% ще 5 п.', name: 'Пакет повний при направленні', unit: '%', dir: 'up', target: 85,
+       v: [55,56,58,57,60,61,63,62,64,66,67,72,75,77,78,80], rule: 'нижче 85% → додати в чекліст найчастішу прогалину; задачі авторам документів', markers: [3]},
+  P4: {layer: 'proc', title: 'Невідомих дат і конфліктів лишилось 5%', name: 'Кейси з невідомою датою або конфліктом', unit: '%', dir: 'down', target: 5,
+       v: [14,13,13,12,11,10,10,9,8,8,7,7,6,6,5,5], rule: 'вище 5% → супровід уточнює дати; повторювана причина → правка інтеграції', markers: []},
+  R2: {layer: 'res', title: 'Повернень пакетів стало 9%: нижче цілі', name: 'BO-2 · Пакети, повернені хоча б раз', unit: '%', dir: 'down', target: 10,
+       v: [24,23,25,22,21,20,19,18,17,16,15,12,11,10,10,9], rule: 'вище 10% → розібрати з ВЛК топ-3 причини повернень, оновити чекліст', markers: [3]},
+  R3: {layer: 'res', title: '80% документів доходять у ВЛК без участі бійця', name: 'BO-5 · Документи без ручної участі бійця', unit: '%', dir: 'up', target: 80,
+       v: [48,50,53,55,58,60,63,66,68,70,72,74,76,77,79,80], rule: 'нижче 80% → знайти документи, які досі несе боєць; запит на канал обміну', markers: []},
+  R4: {layer: 'res', title: '77% бійців бачать повний перелік і стан документів', name: 'BO-7 · Боєць бачить перелік і етап кожного документа', unit: '%', dir: 'up', target: null,
+       v: [40,44,47,50,55,58,61,63,66,68,70,72,73,75,76,77], rule: 'ціль поставить команда після baseline; падіння → перевірити, яких документів бракує в переліку', markers: []},
+};
+const BO1 = {name: 'BO-1 · Медіана днів від поранення до постанови ВЛК', v: [96,95,97,94,92,90,88,85,82,80,77,75,73,71,70,68], base: 96, target: 67};
+const STAGES = {
+  names: ['Лікування до направлення', 'Довідка про обставини травми', 'Від направлення до огляду', 'Від огляду до постанови'],
+  colors: ['--s1', '--s2', '--s3', '--s4'],
+  rows: [{label: 'Тижні 1–4', v: [52, 9, 21, 14]}, {label: 'Тижні 13–16', v: [50, 4, 8, 6]}],
+};
+// Офіс Військового омбудсмана: частка скарг «направлення на ВЛК та лікування», травень–жовтень 2026 (реальні опубліковані дані).
+const COMPLAINTS = {labels: ['трав.', 'черв.', 'лип.', 'серп.', 'вер.', 'жовт.'], v: [19, 23, 22, 19, 20, 23]};
+
+// ── Допоміжне ───────────────────────────────────────────────────────────────────────────
+const css = name => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(name).trim();
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, val] of Object.entries(attrs)) e.setAttribute(k, val);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs = {}) { const t = el('text', {x, y, ...attrs}, parent); t.textContent = s; return t; }
+function statusOf(m) {
+  const last = m.v[m.v.length - 1];
+  if (m.target == null) return {key: 'none', label: 'без цілі', color: 'var(--muted)'};
+  const ok = m.dir === 'up' ? last >= m.target : last <= m.target;
+  const near = m.dir === 'up' ? last >= m.target - 5 : last <= m.target + 5;
+  if (ok) return {key: 'good', label: 'у межах цілі', color: 'var(--good)'};
+  if (near) return {key: 'warn', label: 'близько до цілі', color: 'var(--warn)'};
+  return {key: 'serious', label: 'поза ціллю', color: 'var(--serious)'};
+}
+const tip = document.getElementById('tip');
+function showTip(evt, nodes) {
+  tip.replaceChildren(...nodes);
+  tip.style.display = 'block';
+  const x = Math.min(evt.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + 'px'; tip.style.top = (evt.clientY + 14) + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+function tipNodes(value, label, extra) {
+  const s = document.createElement('strong'); s.textContent = value;
+  const d = document.createElement('div'); d.textContent = label;
+  const out = [s, d];
+  if (extra) { const e = document.createElement('div'); e.style.color = 'var(--ink-2)'; e.style.marginTop = '4px'; e.textContent = extra; out.push(e); }
+  return out;
+}
+
+// Лінійний графік: значення, ціль (суцільна тонка лінія з підписом), позначки рішень, перехрестя з підказкою.
+function lineChart(m, {w = 300, h = 72, axis = false, base = null, padL = 8, unit = '%'} = {}) {
+  const svg = el('svg', {viewBox: `0 0 ${w} ${h}`, width: '100%', role: 'img', 'aria-label': `${m.name}: тиждень 16 — ${m.v.at(-1)}${unit}`});
+  const padR = axis ? 54 : 30, padT = axis ? 22 : 14, padB = axis ? 24 : 16;
+  const refs = [m.target, base].filter(x => x != null);
+  let lo = Math.min(...m.v, ...refs), hi = Math.max(...m.v, ...refs);
+  const span = hi - lo || 1; lo -= span * 0.18; hi += span * 0.12;
+  const X = i => padL + (i / (m.v.length - 1)) * (w - padL - padR);
+  const Y = v => padT + (1 - (v - lo) / (hi - lo)) * (h - padT - padB);
+  if (axis) {
+    const step = span > 40 ? 20 : 10;
+    for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) {
+      el('line', {x1: padL, x2: w - padR, y1: Y(t), y2: Y(t), stroke: css('--grid'), 'stroke-width': 1}, svg);
+      txt(svg, w - padR + 6, Y(t) + 4, String(t), {'font-size': 11, fill: css('--muted')});
+    }
+    [1, 4, 8, 12, 16].forEach(wk => txt(svg, X(wk - 1), h - 6, 'тиж. ' + wk, {'font-size': 11, fill: css('--muted'), 'text-anchor': wk === 1 ? 'start' : wk === 16 ? 'end' : 'middle'}));
+  } else {
+    el('line', {x1: padL, x2: w - padR, y1: h - padB + 4, y2: h - padB + 4, stroke: css('--axis'), 'stroke-width': 1}, svg);
+  }
+  // позначки рішень
+  for (const mk of MARKERS) {
+    if (!(m.markers || [1, 2, 3]).includes(mk.n) && !axis) continue;
+    el('line', {x1: X(mk.week - 1), x2: X(mk.week - 1), y1: padT - 6, y2: h - padB + 4, stroke: css('--s2'), 'stroke-width': 1, opacity: 0.8}, svg);
+    el('circle', {cx: X(mk.week - 1), cy: padT - 6, r: 6, fill: css('--s2')}, svg);
+    txt(svg, X(mk.week - 1), padT - 2.5, String(mk.n), {'font-size': 9, fill: '#fff', 'text-anchor': 'middle', 'font-weight': 700});
+  }
+  // ціль і базовий рівень
+  const ref = (v, label) => {
+    el('line', {x1: padL, x2: w - padR, y1: Y(v), y2: Y(v), stroke: css('--ink-2'), 'stroke-width': 1, opacity: 0.55}, svg);
+    if (axis) txt(svg, padL + 6, Y(v) - 5, label, {'font-size': 11, fill: css('--ink-2')});
+    else txt(svg, w - padR + 4, Y(v) + 3.5, label, {'font-size': 10, fill: css('--ink-2')});
+  };
+  if (m.target != null) ref(m.target, axis ? `ціль ${m.target}${unit} (−30%)` : 'ціль');
+  if (base != null) ref(base, `демо-база ${base}${unit}`);
+  // область і лінія
+  const pts = m.v.map((v, i) => `${X(i)},${Y(v)}`);
+  el('path', {d: `M${X(0)},${Y(lo)} L${pts.join(' L')} L${X(m.v.length - 1)},${Y(lo)} Z`, fill: css('--wash')}, svg);
+  el('polyline', {points: pts.join(' '), fill: 'none', stroke: css('--s1'), 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, svg);
+  const lx = X(m.v.length - 1), ly = Y(m.v.at(-1));
+  el('circle', {cx: lx, cy: ly, r: 4.5, fill: css('--s1'), stroke: css('--surface'), 'stroke-width': 2}, svg);
+  // перехрестя
+  const cross = el('line', {y1: padT, y2: h - padB, stroke: css('--axis'), 'stroke-width': 1, visibility: 'hidden'}, svg);
+  const hit = el('rect', {x: padL, y: 0, width: w - padL - padR, height: h, fill: 'transparent', tabindex: 0}, svg);
+  const move = evt => {
+    const r = svg.getBoundingClientRect();
+    const px = ((evt.clientX ?? r.left + r.width) - r.left) / r.width * w;
+    const i = Math.max(0, Math.min(m.v.length - 1, Math.round((px - padL) / (w - padL - padR) * (m.v.length - 1))));
+    cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('visibility', 'visible');
+    const mk = MARKERS.find(k => k.week === i + 1);
+    showTip(evt.clientX ? evt : {clientX: r.right - 40, clientY: r.top}, tipNodes(`${m.v[i]}${unit}`, `${m.name} · тиждень ${i + 1}`,
+      [m.target != null ? `ціль ${m.dir === 'down' ? '≤' : '≥'} ${m.target}${unit}` : null, mk ? `Рішення ${mk.n}: ${mk.text}` : null].filter(Boolean).join(' · ')));
+  };
+  hit.addEventListener('pointermove', move);
+  hit.addEventListener('focus', move);
+  hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+  hit.addEventListener('blur', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+  return svg;
+}
+
+function metricCard(id) {
+  const m = M[id];
+  const st = statusOf(m);
+  const last = m.v.at(-1), prev = m.v.at(-5);
+  const card = document.createElement('article');
+  card.className = 'card';
+  card.innerHTML = `<div class="k"></div><h3></h3><div><span class="val"></span><span class="status"><i></i><span></span></span></div><div class="ctx"></div><div class="chart"></div><p class="rule"><b>Рішення:</b> <span></span></p>`;
+  card.querySelector('.k').textContent = m.name;
+  card.querySelector('h3').textContent = m.title;
+  card.querySelector('.val').textContent = last + m.unit;
+  card.querySelector('.status i').style.background = st.color;
+  card.querySelector('.status span').textContent = st.label;
+  const delta = last - prev;
+  card.querySelector('.ctx').textContent = (m.target != null ? `ціль ${m.dir === 'down' ? '≤' : '≥'} ${m.target}${m.unit} · ` : 'ціль не ставимо · ') +
+    `4 тижні тому ${prev}${m.unit} (${delta > 0 ? '+' : ''}${delta} п.)`;
+  card.querySelector('.chart').appendChild(lineChart(m));
+  card.querySelector('.rule span').textContent = m.rule;
+  return card;
+}
+
+function stageChart(w = 360) {
+  const rowH = 34, top = 6, labelW = 86;
+  const total = Math.max(...STAGES.rows.map(r => r.v.reduce((a, b) => a + b, 0)));
+  const svg = el('svg', {viewBox: `0 0 ${w} ${top + STAGES.rows.length * (rowH + 18) + 4}`, width: '100%', role: 'img', 'aria-label': 'Медіана днів за етапами'});
+  const scale = (w - labelW - 58) / total;
+  STAGES.rows.forEach((row, ri) => {
+    const y = top + ri * (rowH + 18);
+    txt(svg, 0, y + rowH / 2 + 4, row.label, {'font-size': 12, fill: css('--ink-2')});
+    let x = labelW;
+    row.v.forEach((v, si) => {
+      const bw = v * scale;
+      const r = el('rect', {x: x, y: y, width: Math.max(bw - 2, 1), height: rowH - 8, rx: 4, fill: css(STAGES.colors[si]), tabindex: 0}, svg);
+      const lbl = String(v);
+      if (bw > 22) txt(svg, x + 6, y + rowH / 2, lbl, {'font-size': 12, 'font-weight': 600, fill: si === 3 ? '#0b0b0b' : '#ffffff'});
+      const show = evt => showTip(evt.clientX ? evt : {clientX: r.getBoundingClientRect().left, clientY: r.getBoundingClientRect().top}, tipNodes(`${v} дн.`, `${STAGES.names[si]} · ${row.label}`));
+      r.addEventListener('pointermove', show); r.addEventListener('focus', show);
+      r.addEventListener('pointerleave', hideTip); r.addEventListener('blur', hideTip);
+      x += bw;
+    });
+    const sum = row.v.reduce((a, b) => a + b, 0);
+    txt(svg, x + 6, y + rowH / 2, sum + ' дн.', {'font-size': 12, 'font-weight': 600, fill: css('--ink')});
+  });
+  return svg;
+}
+function legend(items) {
+  const d = document.createElement('div'); d.className = 'legend';
+  items.forEach(([name, c]) => { const s = document.createElement('span'); s.style.setProperty('--c', `var(${c})`); s.textContent = name; d.appendChild(s); });
+  return d;
+}
+function markerList() {
+  const ul = document.createElement('ul'); ul.className = 'markers';
+  MARKERS.forEach(mk => { const li = document.createElement('li'); const b = document.createElement('b'); b.textContent = mk.n; li.append(b, `тиж. ${mk.week}: ${mk.text}`); ul.appendChild(li); });
+  return ul;
+}
+function rows(list) {
+  const ul = document.createElement('ul'); ul.className = 'rows';
+  list.forEach(([a, b]) => { const li = document.createElement('li'); const s1 = document.createElement('span'); s1.textContent = a; const s2 = document.createElement('span'); s2.textContent = b; li.append(s1, s2); ul.appendChild(li); });
+  return ul;
+}
+function card(...children) { const c = document.createElement('article'); c.className = 'card'; c.append(...children); return c; }
+function h(tag, text, cls) { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; }
+
+// ── Вид 1: власник продукту, щотижня ───────────────────────────────────────────────────
+function viewProduct(root) {
+  const hero = document.createElement('section'); hero.className = 'hero';
+  const bo1 = {name: BO1.name, v: BO1.v, target: BO1.target, dir: 'down', markers: [1, 2, 3]};
+  const heroCard = card(
+    h('div', 'Ключова метрика · результат', 'k'),
+    h('h3', 'Шлях до постанови ВЛК скоротився з 96 до 68 днів — до цілі лишився 1 день'),
+    (() => { const d = document.createElement('div'); d.className = 'hero-val'; d.append('68 '); const s = document.createElement('small'); s.textContent = 'днів, медіана; база 96, ціль 67 (−30%)'; d.appendChild(s); return d; })(),
+    lineChart(bo1, {w: 640, h: 170, axis: true, base: BO1.base, padL: 4, unit: ' дн.'}),
+    markerList(),
+  );
+  const stage = card(h('div', 'Де скоротився шлях · процес', 'k'), h('h3', 'Виграш дали адміністративні етапи; лікування майже не змінилось'),
+    legend(STAGES.names.map((n, i) => [n, STAGES.colors[i]])), stageChart(),
+    h('p', 'Медіана днів за етапами. Клінічний час продукт не скорочує і не повинен.', 'rule'));
+  const guard = card(h('div', 'Покриття й запобіжники', 'k'), h('h3', 'Дані повні на 95%, жодного доступу командира до медданих'),
+    rows([
+      ['Кейсів у пілоті (3 умовні групи)', '412'],
+      ['Кейсів із відомими датами', '95%'],
+      ['Спроби командира відкрити медичні дані', '17, усі заблоковано'],
+      ['Автоматичних санкцій сервісу', '0 — за правилом'],
+      ['Групи менше 5 кейсів', 'приховано'],
+      ['Рейтинг частин', 'не ведемо'],
+    ]),
+    h('p', 'Невідоме не рахуємо нулем: кейс без дати виключено з медіани й показано тут.', 'rule'));
+  hero.append(heroCard, stage, guard);
+  root.appendChild(hero);
+  const layers = [
+    ['use', 'Використання', 'Чи користуються сервісом бійці, частини й інтеграції', ['U1', 'U2', 'U3', 'U4']],
+    ['proc', 'Процес', 'Чи вчасно й без втрат рухаються документи', ['P1', 'P2', 'P3', 'P4']],
+    ['res', 'Результат', 'Що змінилось для бійця й держави (BO-1 — угорі)', ['R2', 'R3', 'R4']],
+  ];
+  for (const [, name, sub, ids] of layers) {
+    const sec = document.createElement('section'); sec.className = 'layer';
+    const h2 = document.createElement('h2'); h2.textContent = name; const sm = document.createElement('small'); sm.textContent = sub; h2.appendChild(sm);
+    const g = document.createElement('div'); g.className = 'grid4';
+    ids.forEach(id => g.appendChild(metricCard(id)));
+    if (name === 'Результат') g.appendChild(contextCard());
+    sec.append(h2, g); root.appendChild(sec);
+  }
+}
+function contextCard(w = 300) {
+  const c = card(h('div', 'BO-4 · Контекст, не KPI продукту', 'k'), h('h3', 'Скарги на ВЛК і лікування тримаються на 19–23% — без тренду'));
+  const v = document.createElement('div'); v.className = 'val'; v.textContent = '23%'; c.appendChild(v);
+  c.appendChild(h('div', 'частка скарг Військовому омбудсману, жовтень 2026', 'ctx'));
+  const hgt = w > 300 ? 150 : 92, padL = 8, padR = 30, padT = 12, padB = 18;
+  const svg = el('svg', {viewBox: `0 0 ${w} ${hgt}`, width: '100%', role: 'img', 'aria-label': 'Частка скарг травень–жовтень 2026'});
+  const X = i => padL + i * (w - padL - padR) / (COMPLAINTS.v.length - 1);
+  const Y = v => padT + (1 - (v - 15) / (26 - 15)) * (hgt - padT - padB);
+  el('line', {x1: padL, x2: w - padR, y1: hgt - padB + 2, y2: hgt - padB + 2, stroke: css('--axis')}, svg);
+  el('polyline', {points: COMPLAINTS.v.map((v, i) => `${X(i)},${Y(v)}`).join(' '), fill: 'none', stroke: css('--muted'), 'stroke-width': 2}, svg);
+  COMPLAINTS.v.forEach((v, i) => {
+    const dot = el('circle', {cx: X(i), cy: Y(v), r: 4, fill: css('--muted'), stroke: css('--surface'), 'stroke-width': 2, tabindex: 0}, svg);
+    txt(svg, X(i), hgt - 4, COMPLAINTS.labels[i], {'font-size': 10, fill: css('--muted'), 'text-anchor': 'middle'});
+    const show = evt => showTip(evt.clientX ? evt : {clientX: dot.getBoundingClientRect().left, clientY: dot.getBoundingClientRect().top}, tipNodes(`${v}%`, `${COMPLAINTS.labels[i]} 2026 · частка скарг «направлення на ВЛК та лікування»`));
+    dot.addEventListener('pointermove', show); dot.addEventListener('focus', show); dot.addEventListener('pointerleave', hideTip); dot.addEventListener('blur', hideTip);
+  });
+  c.appendChild(svg);
+  c.appendChild(h('p', 'Джерело: звіти Офісу Військового омбудсмана, травень–жовтень 2026. Не доводить ефекту продукту.', 'rule'));
+  return c;
+}
+
+// ── Вид 2: супровід, щодня (операційний) ───────────────────────────────────────────────
+function viewOps(root) {
+  const top = document.createElement('section'); top.className = 'grid4';
+  const nums = [
+    ['Прострочені задачі частин', '7', 'з них 4 — довідка про обставини травми', true],
+    ['Довідки зі строком ≤ 2 днів', '5', 'частини отримали нагадування', false],
+    ['Дати до уточнення', '9', 'без дати строк не рахується', false],
+    ['Передачі без підтвердження > 2 днів', '4', 'перевірити з одержувачем', false],
+  ];
+  nums.forEach(([k, n, sub, alert]) => {
+    const c = card(h('div', k, 'k'));
+    const d = h('div', n, 'ops-num' + (alert ? ' alert' : '')); c.appendChild(d);
+    c.appendChild(h('div', (alert ? '▲ вище порогу 5 · ' : '') + sub, 'ctx'));
+    top.appendChild(c);
+  });
+  root.appendChild(top);
+  const todo = card(h('div', 'Що зробити сьогодні · призначені вам кейси', 'k'), h('h3', 'Спершу прострочені довідки: 4 кейси, у двох строк сплив понад 2 дні'));
+  const t = document.createElement('table'); t.className = 'todo';
+  t.innerHTML = '<thead><tr><th>Кейс</th><th>Що потрібно</th><th>Строк</th><th>Відповідає</th><th>Стан</th></tr></thead><tbody></tbody>';
+  const data = [
+    [true, 'Навчальний учасник 07', 'Довідка про обставини травми', 'сплив 3 дні тому', 'Командир, група Б', 'нагадування надіслано двічі'],
+    [true, 'Навчальний учасник 12', 'Довідка про обставини травми', 'сплив 2 дні тому', 'Начальник медслужби, група А', 'проєкт не складено'],
+    [true, 'Навчальний учасник 03', 'Довідка про обставини травми', 'сплив вчора', 'Командир, група А', 'на підписі'],
+    [true, 'Навчальний учасник 19', 'Довідка про обставини травми', 'сплив вчора', 'Командир, група В', 'повернуто на доопрацювання'],
+    [false, 'Навчальний учасник 22', 'Підтвердити дату надходження', 'сьогодні', 'Супровід', 'заклад не надіслав подію'],
+    [false, 'Навчальний учасник 15', 'Квитанція ВЛК про отримання пакета', 'очікуємо 3-й день', 'ВЛК', 'перевірити канал'],
+    [false, 'Навчальний учасник 28', 'Звернення родини', 'сьогодні', 'Супровід', 'відповісти за чинним порядком'],
+  ];
+  const tb = t.querySelector('tbody');
+  data.forEach(([late, ...cells]) => {
+    const tr = document.createElement('tr');
+    cells.forEach((c, i) => { const td = document.createElement('td'); if (i === 0 && late) { const d = document.createElement('span'); d.className = 'dot'; d.setAttribute('aria-label', 'прострочено'); td.appendChild(d); } td.append(c); tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+  todo.appendChild(t);
+  todo.appendChild(h('p', 'Червона позначка з’являється лише біля прострочених. Медичних даних у списку немає. Супровід бачить лише призначені кейси.', 'rule'));
+  const trend = card(h('div', 'Прострочені задачі частин · 14 днів', 'k'), h('h3', 'Прострочок менше вдвічі після нагадувань, але вони ще вище порогу'));
+  const od = {name: 'Прострочені задачі частин', v: [15,14,15,13,12,12,11,10,9,9,8,8,7,7], target: 5, dir: 'down', markers: [2]};
+  const saveMarkers = MARKERS.slice();
+  MARKERS.length = 0; MARKERS.push({week: 6, n: 2, text: 'Увімкнено нагадування про строк довідки'});
+  const svg = lineChart(od, {w: 520, h: 170, axis: false, unit: ''});
+  MARKERS.length = 0; MARKERS.push(...saveMarkers);
+  trend.appendChild(svg);
+  trend.appendChild(h('p', 'Поріг — 5 прострочених задач на групу супроводу. Вище порогу два дні — ескалація власнику процесу.', 'rule'));
+  const row = document.createElement('section'); row.className = 'hero'; row.style.marginTop = '12px'; row.style.gridTemplateColumns = '2fr 1fr';
+  row.append(todo, trend); root.appendChild(row);
+}
+
+// ── Вид 3: керівництво, щомісяця (стратегічний) ────────────────────────────────────────
+function bullet(label, value, unit, target, max, bands, note) {
+  // bands: [[до значення, 'good'|'ok'|'poor'|'neutral'], ...] у порядку зростання значень.
+  const row = document.createElement('div'); row.className = 'bullet-row';
+  const l = document.createElement('div'); l.textContent = label;
+  const w = 520, hgt = 30;
+  const svg = el('svg', {viewBox: `0 0 ${w} ${hgt}`, width: '100%', role: 'img', 'aria-label': `${label}: ${value}${unit}`});
+  const X = v => v / max * w;
+  const tone = {good: '--band-1', ok: '--band-2', poor: '--band-3', neutral: '--band-2'};
+  let x0 = 0;
+  bands.forEach(([to, t]) => { el('rect', {x: X(x0), y: 0, width: X(to) - X(x0), height: hgt, fill: css(tone[t])}, svg); x0 = to; });
+  el('rect', {x: 0, y: 10, width: X(value), height: 10, rx: 2, fill: css('--ink')}, svg);
+  if (target != null) el('rect', {x: X(target) - 1.5, y: 3, width: 3, height: 24, fill: css('--s2')}, svg);
+  const v = document.createElement('div'); v.innerHTML = '<b></b><div class="ctx"></div>';
+  v.querySelector('b').textContent = value + unit; v.querySelector('.ctx').textContent = note;
+  row.append(l, svg, v);
+  return row;
+}
+function viewLead(root) {
+  const grid = document.createElement('section'); grid.className = 'hero'; grid.style.gridTemplateColumns = '3fr 2fr';
+  const b = card(h('div', 'Результат за листопад · проти цілі (помаранчева риска)', 'k'), h('h3', 'Повернення пакетів уже нижче цілі; шлях до ВЛК і доставка документів — на межі цілі'));
+  b.appendChild(bullet('BO-1 · днів до постанови ВЛК', 68, ' дн.', 67, 110, [[67, 'good'], [96, 'ok'], [110, 'poor']], 'ціль 67 · демо-база 96'));
+  b.appendChild(bullet('BO-2 · пакети повернено', 9, '%', 10, 30, [[10, 'good'], [20, 'ok'], [30, 'poor']], 'ціль < 10%'));
+  b.appendChild(bullet('BO-5 · документи без участі бійця', 80, '%', 80, 100, [[60, 'poor'], [80, 'ok'], [100, 'good']], 'ціль > 80%'));
+  b.appendChild(bullet('BO-7 · боєць бачить перелік і стан', 77, '%', null, 100, [[100, 'neutral']], 'ціль — після baseline'));
+  b.appendChild(h('p', 'Смуги: світліша — краще, темніша — гірше. Для BO-1 і BO-2 менше — краще. BO-7 без цілі, тому без смуг.', 'rule'));
+  const d = card(h('div', 'Рішення за місяць і запити до керівництва', 'k'), h('h3', 'Нагадування й новий чекліст спрацювали; далі — канал СЕДО в групі В'));
+  const ol = document.createElement('ol'); ol.className = 'decisions';
+  ['Ухвалено: нагадування про строк довідки для всіх груп (довідка вчасно 76% → 93%).',
+   'Ухвалено: чекліст ВЛК доповнено за топ-3 причинами повернень (повернення 18% → 9%).',
+   'Потрібно від вас: погодити підключення СЕДО в групі В — там документи досі несуть бійці.',
+   'Потрібно від вас: доручити розпорядникам даних надати baseline BO-1 і BO-2 до пілоту.'].forEach(s => { const li = document.createElement('li'); li.textContent = s; ol.appendChild(li); });
+  d.appendChild(ol);
+  grid.append(b, d); root.appendChild(grid);
+  const row = document.createElement('section'); row.className = 'hero'; row.style.gridTemplateColumns = '3fr 2fr'; row.style.marginTop = '12px';
+  const stage = card(h('div', 'Де скоротився шлях', 'k'), h('h3', 'Адміністративні етапи скоротились із 44 до 18 днів'), legend(STAGES.names.map((n, i) => [n, STAGES.colors[i]])), stageChart(760));
+  row.append(stage, contextCard(520)); root.appendChild(row);
+}
+
+// ── Табличний вид (для читачів екрана й друку) ─────────────────────────────────────────
+function tables() {
+  const s = document.getElementById('tables'); s.replaceChildren();
+  s.appendChild(h('h2', 'Табличний вид · усі значення за тижнями (вигадані)', ''));
+  const t = document.createElement('table'); t.className = 'data';
+  const head = document.createElement('tr'); ['Метрика', 'Ціль', ...WEEKS.map(w => 'т' + w)].forEach(x => head.appendChild(h('th', x)));
+  t.appendChild(head);
+  const all = [[BO1.name, BO1.target + ' дн.', BO1.v], ...Object.values(M).map(m => [m.name, m.target != null ? (m.dir === 'down' ? '≤' : '≥') + m.target + m.unit : '—', m.v])];
+  all.forEach(([n, tg, v]) => { const tr = document.createElement('tr'); [n, tg, ...v].forEach(x => tr.appendChild(h('td', String(x)))); t.appendChild(tr); });
+  s.appendChild(t);
+  const t2 = document.createElement('table'); t2.className = 'data';
+  const h2 = document.createElement('tr'); ['Етап (медіана днів)', ...STAGES.rows.map(r => r.label)].forEach(x => h2.appendChild(h('th', x))); t2.appendChild(h2);
+  STAGES.names.forEach((n, i) => { const tr = document.createElement('tr'); [n, ...STAGES.rows.map(r => r.v[i])].forEach(x => tr.appendChild(h('td', String(x)))); t2.appendChild(tr); });
+  s.appendChild(t2);
+}
+
+// ── Перемикання видів ──────────────────────────────────────────────────────────────────
+const VIEW_NAMES = ['product', 'ops', 'lead'];
+// Явне розгалуження замість виклику за назвою з адреси (CodeQL js/unvalidated-dynamic-method-call).
+function renderView(root) {
+  if (current === 'ops') viewOps(root);
+  else if (current === 'lead') viewLead(root);
+  else viewProduct(root);
+}
+const asof = {product: '(тиждень 16 пілоту · оновлення щодня о 03:00)', ops: '(сьогодні, 08:00 · оновлення щогодини)', lead: '(листопад 2026 · звіт першого робочого дня місяця)'};
+let current = 'product';
+function render() {
+  const root = document.getElementById('view'); root.replaceChildren();
+  document.getElementById('asof').textContent = asof[current];
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === current)));
+  renderView(root);
+  tables();
+}
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { if (VIEW_NAMES.includes(b.dataset.view)) { current = b.dataset.view; render(); } }));
+document.getElementById('toggle-table').addEventListener('click', e => {
+  const s = document.getElementById('tables'); s.hidden = !s.hidden; e.currentTarget.setAttribute('aria-pressed', String(!s.hidden));
+});
+const params = new URLSearchParams(location.search);
+const wanted = VIEW_NAMES.find(v => v === params.get('view'));
+if (wanted) current = wanted;
+if (['light', 'dark'].includes(params.get('theme'))) document.documentElement.dataset.theme = params.get('theme');
+render();
+</script>
+</body>
+</html>
