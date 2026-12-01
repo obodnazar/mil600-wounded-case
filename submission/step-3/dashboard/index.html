@@ -474,22 +474,29 @@ function tables() {
 }
 
 // ── Перемикання видів ──────────────────────────────────────────────────────────────────
-const views = new Map([['product', viewProduct], ['ops', viewOps], ['lead', viewLead]]);
+const VIEW_NAMES = ['product', 'ops', 'lead'];
+// Явне розгалуження замість виклику за назвою з адреси (CodeQL js/unvalidated-dynamic-method-call).
+function renderView(root) {
+  if (current === 'ops') viewOps(root);
+  else if (current === 'lead') viewLead(root);
+  else viewProduct(root);
+}
 const asof = {product: '(тиждень 16 пілоту · оновлення щодня о 03:00)', ops: '(сьогодні, 08:00 · оновлення щогодини)', lead: '(листопад 2026 · звіт першого робочого дня місяця)'};
 let current = 'product';
 function render() {
   const root = document.getElementById('view'); root.replaceChildren();
   document.getElementById('asof').textContent = asof[current];
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === current)));
-  views.get(current)(root);
+  renderView(root);
   tables();
 }
-document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { if (views.has(b.dataset.view)) { current = b.dataset.view; render(); } }));
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { if (VIEW_NAMES.includes(b.dataset.view)) { current = b.dataset.view; render(); } }));
 document.getElementById('toggle-table').addEventListener('click', e => {
   const s = document.getElementById('tables'); s.hidden = !s.hidden; e.currentTarget.setAttribute('aria-pressed', String(!s.hidden));
 });
 const params = new URLSearchParams(location.search);
-if (views.has(params.get('view'))) current = params.get('view');
+const wanted = VIEW_NAMES.find(v => v === params.get('view'));
+if (wanted) current = wanted;
 if (['light', 'dark'].includes(params.get('theme'))) document.documentElement.dataset.theme = params.get('theme');
 render();
 </script>
