@@ -474,23 +474,23 @@ function tables() {
 }
 
 // ── Перемикання видів ──────────────────────────────────────────────────────────────────
-const views = {product: viewProduct, ops: viewOps, lead: viewLead};
+const views = new Map([['product', viewProduct], ['ops', viewOps], ['lead', viewLead]]);
 const asof = {product: '(тиждень 16 пілоту · оновлення щодня о 03:00)', ops: '(сьогодні, 08:00 · оновлення щогодини)', lead: '(листопад 2026 · звіт першого робочого дня місяця)'};
 let current = 'product';
 function render() {
   const root = document.getElementById('view'); root.replaceChildren();
   document.getElementById('asof').textContent = asof[current];
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === current)));
-  views[current](root);
+  views.get(current)(root);
   tables();
 }
-document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { current = b.dataset.view; render(); }));
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { if (views.has(b.dataset.view)) { current = b.dataset.view; render(); } }));
 document.getElementById('toggle-table').addEventListener('click', e => {
   const s = document.getElementById('tables'); s.hidden = !s.hidden; e.currentTarget.setAttribute('aria-pressed', String(!s.hidden));
 });
 const params = new URLSearchParams(location.search);
-if (params.get('view') in views) current = params.get('view');
-if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+if (views.has(params.get('view'))) current = params.get('view');
+if (['light', 'dark'].includes(params.get('theme'))) document.documentElement.dataset.theme = params.get('theme');
 render();
 </script>
 </body>
