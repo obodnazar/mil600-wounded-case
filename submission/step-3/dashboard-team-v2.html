@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Дашборд «Кейс поранення»: метрики й рішення</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1f4f7;--card:#fff;--ink:#14202e;--mut:#556476;--line:#d3dae3;--u:#1b7487;--p:#4a55c4;--o:#2b7a4b;--flag:#a86a00;--bad:#b42318;--ok:#1d6b3d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1620;--card:#162130;--ink:#e7ecf2;--mut:#9aa8b9;--line:#2a3a4d;--u:#4fc0d6;--p:#98a2ff;--o:#6fcf94;--flag:#f0b44c;--bad:#ff8f84;--ok:#79d6a0}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1620;--card:#162130;--ink:#e7ecf2;--mut:#9aa8b9;--line:#2a3a4d;--u:#4fc0d6;--p:#98a2ff;--o:#6fcf94;--flag:#f0b44c;--bad:#ff8f84;--ok:#79d6a0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 16px 56px}
+.banner{background:var(--flag);color:#fff;font-size:13px;text-align:center;padding:6px 12px;font-weight:500}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .banner{color:#14202e}}
+:root[data-theme="dark"] .banner{color:#14202e}
+h1{font-size:clamp(26px,4.4vw,40px);line-height:1.12;margin:22px 0 8px;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:22px;margin:44px 0 6px;font-weight:700}
+h2 small{display:block;font-size:14px;font-weight:400;color:var(--mut);margin-top:2px}
+p{margin:6px 0;max-width:72ch}
+.lead{color:var(--mut);font-size:17px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:8px;font-size:14px}
+a{color:inherit}
+nav a:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
+.layer{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:6px;padding:12px 14px}
+.layer b{display:block;font-size:17px}
+.layer span{color:var(--mut);font-size:14px}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:6px;margin-top:10px}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:700;background:color-mix(in srgb,var(--ink) 5%,var(--card))}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;font-weight:700;font-size:12px;padding:1px 7px;border-radius:4px;border:1.5px solid var(--c);color:var(--c);white-space:nowrap}
+.u{--c:var(--u)}.p{--c:var(--p)}.o{--c:var(--o)}
+.src{font-size:12px;color:var(--mut);white-space:nowrap}
+.note{font-size:13.5px;color:var(--mut);margin-top:10px}
+/* dashboard */
+.dash{background:color-mix(in srgb,var(--ink) 4%,var(--bg));border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:12px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:inherit;font-size:14px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.legend{font-size:13px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.legend i{display:inline-block;width:22px;height:0;border-top:2px solid var(--ink);vertical-align:middle;margin-right:5px}
+.legend i.d{border-top-style:dashed}
+.legend em{color:var(--flag);font-style:normal;font-size:15px;margin-right:4px}
+.lh{margin:18px 0 8px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.card h3{margin:0;font-size:14.5px;line-height:1.3;font-weight:500}
+.val{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.val b{font-size:30px;line-height:1;font-weight:700}
+.dl{font-size:13px;color:var(--mut)}
+.st{font-size:12.5px;font-weight:700;padding:1px 7px;border-radius:4px;border:1.5px solid currentColor}
+.st.ok{color:var(--ok)}.st.no{color:var(--bad)}.st.na{color:var(--mut)}
+svg{width:100%;height:auto;display:block}
+.ax{font-size:10px;fill:var(--mut)}
+.fl{font-size:12.5px;color:var(--mut)}
+.fl b{color:var(--flag)}
+.ex{font-size:12.5px;background:color-mix(in srgb,var(--ink) 5%,var(--card));border-radius:4px;padding:5px 8px}
+.fr{font-size:12px;color:var(--mut)}
+.fr.stale{color:var(--bad);font-weight:500}
+.dec{font-size:13px;border-top:1px solid var(--line);padding-top:6px;margin-top:auto}
+.dec b{font-weight:700}
+.empty{font-size:14px;color:var(--mut)}
+.queue{background:var(--card);border:1px solid var(--line);border-radius:6px;margin-top:12px}
+.queue h4{margin:0;padding:10px 14px;font-size:15px;border-bottom:1px solid var(--line)}
+.qi{display:grid;grid-template-columns:7em 1fr auto;gap:4px 12px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px;align-items:baseline}
+.qi:last-child{border-bottom:0}
+.qi .late{color:var(--bad);font-weight:700;white-space:nowrap}
+.qi .soon{color:var(--flag);font-weight:700;white-space:nowrap}
+.qi small{color:var(--mut);display:block}
+.cmd{max-width:420px}
+.cmd .big{font-size:34px;font-weight:700;line-height:1}
+@media (max-width:520px){.grid{grid-template-columns:1fr}.val b{font-size:26px}.qi{grid-template-columns:1fr}}
+details{margin-top:12px;font-size:14px}
+summary{cursor:pointer;font-weight:500}
+</style>
+</head>
+<body>
+<div class="banner">Навчальний прототип KSE, MIL600. Не офіційний документ Міноборони. Дані на дашборді вигадані.</div>
+<div class="wrap">
+<h1>Дашборд «Кейс поранення»: метрики й рішення</h1>
+<p class="lead">Крок III групового проєкту. Відповіді на п’ять питань: які дані, для чого, для кого, звідки й як показуємо. Метрики взято з PRD кроку II (розд. 2.12: BO-1…BO-7; правила строків R2 і R3; вимога F08 «Аналітика») і з архітектури (ролі, джерела, шлюз подій).</p>
+<nav aria-label="Розділи"><a href="#q1">1. Які дані</a><a href="#q2">2. Для чого</a><a href="#q3">3. Для кого</a><a href="#q4">4. Джерела</a><a href="#q5">5. Макет дашборду</a><a href="#ai">Примітка про ШІ</a></nav>
+
+<h2 id="q1">1. Які дані?<small>Метрики продукту в трьох шарах: використання, процес, результат</small></h2>
+<div class="layers">
+<div class="layer u" style="--c:var(--u)"><b>U · Використання</b><span>Чи працюють із сервісом ті, кому він потрібен: частина, супровід, канал еПМК.</span></div>
+<div class="layer p" style="--c:var(--p)"><b>P · Процес</b><span>Чи рухається маршрут за строками: довідка, огляд ВЛК, пакет.</span></div>
+<div class="layer o" style="--c:var(--o)"><b>O · Результат</b><span>Чи стало людям краще: швидше постанова, менше ручної роботи, боєць знає стан документів.</span></div>
+</div>
+<div class="tw"><table id="t1"><thead><tr><th>ID</th><th>Шар</th><th>Метрика</th><th>Як рахуємо</th><th>Ціль за 12 міс.</th><th>Звідки ціль</th></tr></thead><tbody></tbody></table></div>
+<p class="note">Шар «Результат» позначено літерою O (outcome), щоб метрики не плутались із правилами R1–R9 у PRD. Baseline усіх метрик [TBD]: його дадуть розпорядники даних. Цілі BO-1, BO-2, BO-3, BO-5 запропоновано в PRD; цілі метрик U1, U2, P1, P2 команда пропонує в цьому кроці, їх ще треба затвердити. Цілі U1 (≥ 90%) і P1 (≥ 90%) збігаються з пакетом кроку III від 01.12. Усі цілі — орієнтири, а не прогноз. Скарги до Військового омбудсмана (BO-4, 23% із 2 455 у жовтні 2026) лишаються контекстом: це ширша категорія, ніж наша проблема, тому на дашборд як KPI вони не йдуть.</p>
+
+<h2 id="q2">2. Для чого?<small>Яке рішення ухвалюють на кожній метриці</small></h2>
+<div class="tw"><table id="t2"><thead><tr><th>ID</th><th>Метрика</th><th>Що вирішуємо, коли метрика відхиляється</th><th>Хто вирішує</th></tr></thead><tbody></tbody></table></div>
+<p class="note">Метрика потрапляє на дашборд, лише якщо за нею є дія. Сервіс сам нічого не блокує й не карає (правило R9): сплив строку дає лише нагадування людині. Невідомий знаменник показуємо як «недостатньо даних», а не 0% (AC08).</p>
+
+<h2 id="q3">3. Для кого?<small>Хто дивиться дашборд, як часто і в якому форматі</small></h2>
+<div class="tw"><table><thead><tr><th>Хто</th><th>Що бачить</th><th>Як часто</th><th>Формат</th><th>Чого не бачить</th></tr></thead><tbody>
+<tr><td><b>Власник продукту й керівництво</b><br><span class="src">Міноборони; конкретний підрозділ погоджуємо</span></td><td>Усі 10 метрик, динаміку проти цілі, позначки рішень</td><td>Щотижня стрічка; щомісяця огляд із рішеннями</td><td>Веб-панель; зріз у PDF для огляду</td><td>Даних конкретних людей</td></tr>
+<tr><td><b>Служба супроводу</b></td><td>U1, U3, P1, P2, P3 по своїх призначених кейсах і чергу прострочених строків</td><td>Щодня, на початку зміни</td><td>Веб-робоче місце: показники й черга</td><td>Кейсів, які їй не призначено; діагнозів</td></tr>
+<tr><td><b>Командир, начальник медслужби</b></td><td>P1 своєї частини й перелік довідок, які частина винна, зі строком</td><td>Щодня; нагадування за 1 день до строку</td><td>Режим командира в Армія+, мобільний, без графіків</td><td>Діагнозів і медичних записів; строків лікування й огляду ВЛК; інших частин</td></tr>
+<tr><td><b>Аналітик</b></td><td>P3, O1–O4 лише як агрегати</td><td>Щотижня</td><td>Аналітична панель</td><td>Людей; груп менше 5 кейсів; деталізації за частинами (вимкнено до погодження)</td></tr>
+</tbody></table></div>
+<p class="note">Боєць цей дашборд не бачить: у нього «Мій кейс» в Армія+. Чи бачить він перелік і стан документів, показує метрика O3. Доступи взято з матриці ролей архітектури: командир не бачить нагадувань про строк лікування, аналітик не бачить людей.</p>
+
+<h2 id="q4">4. Джерела даних<small>Звідки беруться дані, хто власник, як часто оновлюються</small></h2>
+<div class="tw"><table><thead><tr><th>Джерело</th><th>Що дає</th><th>Метрики</th><th>Власник</th><th>Оновлення</th><th>Стан</th></tr></thead><tbody>
+<tr><td><b>Шлюз подій і журнал сервісу «Кейс поранення»</b></td><td>Стани кейсів, задачі, строки, дії ролей, повернення пакетів</td><td>U1–U3, P1–P3, O2, O3</td><td>Власник продукту</td><td>Події одразу; агрегати щоночі</td><td>Наш модуль; у прототипі симулятор</td></tr>
+<tr><td><b>MedEvac / МІС ЗСУ, кабінет ВЛК</b></td><td>Подія еПМК (мінімум полів); постанова ВЛК (факт і тип)</td><td>U1, O1</td><td>Власник МІС ЗСУ [TBD]</td><td>Подієво</td><td>Цільова інтеграція; не погоджено</td></tr>
+<tr><td><b>Системи закладів / ЕСОЗ</b></td><td>Надходження, переведення, виписка: від них рахуємо строки</td><td>P1, P2, O1</td><td>Заклади; власника каналу погоджуємо [TBD]</td><td>Подієво, із затримкою закладу</td><td>Не підтверджено</td></tr>
+<tr><td><b>СЕДО</b></td><td>Довідка, накази, квитанції про отримання</td><td>P1, O2</td><td>Власник СЕДО [TBD]</td><td>Подієво</td><td>Не підтверджено</td></tr>
+<tr><td><b>«Імпульс» / ДРВ (облік особового складу)</b></td><td>До якої частини призначено бійця</td><td>U2; доступ командира до своєї частини</td><td>Власник обліку [TBD]</td><td>Щодня</td><td>Не підтверджено</td></tr>
+<tr><td><b>Фінансові джерела / орган ОГД</b></td><td>Рішення й підтвердження виплат, без сум</td><td>O4</td><td>Фінслужба, розпорядники коштів</td><td>Подієво; зведення щомісяця</td><td>Назва системи й API не підтверджені</td></tr>
+</tbody></table></div>
+<p class="note">Кожна подія приходить у конверті з джерелом, типом, версією, часом і підписом; шлюз відкидає повтори й бере лише потрібні поля. Клінічні документи лишаються в джерелі. Свіжість кожного показника видно на картці; якщо джерело мовчить, показник позначається «дані не оновлено», а не успішним нулем.</p>
+
+<h2 id="q5">5. Як показуємо<small>Макет дашборду: динаміка, ціль і позначки рішень</small></h2>
+<div class="dash">
+<div class="bar">
+<div class="seg" role="group" aria-label="Подання за роллю" id="roles"></div>
+<div class="legend" id="legend"><span><i></i>значення за тиждень</span><span><i class="d"></i>ціль за 12 міс.</span><span><em>◆</em>рішення або зміна в продукті</span></div>
+</div>
+<div class="empty" id="rolenote"></div>
+<div id="board"></div>
+<p class="note">Тижні 7.09–29.11.2026, умовний пілот; дані станом на 30.11. Значення, кейси й частини вигадані для макета; цілі взято з PRD або запропоновано в цьому кроці (див. розділ 1). Цілі розраховані на 12 місяців, тому статус порівнює значення з рівномірним графіком від першого тижня до цілі: «на графіку», «відстає» або «ціль досягнуто». Для метрик без цілі лінію не малюємо.</p>
+</div>
+
+<h2 id="ai">Примітка про використання ШІ</h2>
+<p>Макет написано вайб-кодингом. Метрики, ролі й джерела звірено з репозиторієм команди (PRD кроку II, BRD, матриця ролей, перелік джерел) за допомогою Claude (Anthropic). Claude також перевірив макет перед здачею: узгодив цілі з пакетом кроку III, замінив оцінку «поза ціллю» на графік руху до цілі за 12 місяців і вирівняв дати. Значення на графіках вигадані. Цілі, рішення й відповідальність за них — команди; нові цілі кроку III чекають затвердження.</p>
+<p>Приклади промптів:</p>
+<ul>
+<li>«детально розбери задачу та виконай гарно» разом із текстом завдання кроку III (Claude Code, 01.12.2026)</li>
+<li>«хлопці зробили, що ти думаєш» і далі «Так, виправ» — перевірка й правки цього макета (Claude Code, 04.12.2026)</li>
+</ul>
+</div>
+
+<script>
+{
+var M=[
+{id:"U1",l:"u",n:"Кейси, відкриті з еПМК автоматично",un:"%",f:"Кейси з подією еПМК ÷ усі нові кейси за тиждень",t:90,ts:"Крок III",d:1,v:[78,80,83,82,85,86,88,87,89,91,92,92],dec:"Нижче 90% два тижні поспіль: власник продукту з власником МІС ЗСУ перевіряють канал еПМК; супровід відкриває кейси вручну (резерв F01).",who:"Власник продукту",mk:[[4,"Виправлено звірку особи в шлюзі"]],fr:"Шлюз подій · 30.11, 02:00"},
+{id:"U2",l:"u",n:"Частини, де хтось виконав задачу в сервісі за тиждень",un:"%",f:"Частини з ≥1 дією ÷ частини з активними кейсами",t:85,ts:"Крок III",d:1,v:[52,55,60,63,61,68,72,75,74,79,81,83],dec:"Відстає від графіка до цілі: проводимо навчання ролей і надсилаємо регламент начальнику штабу частини, яка не працює в сервісі.",who:"Служба супроводу, власник продукту",mk:[[5,"Розіслано регламент ролей"]],fr:"Шлюз подій + «Імпульс» · 30.11, 02:00"},
+{id:"U3",l:"u",n:"Активні кейси на одного фахівця супроводу (BO-6)",un:"",f:"Активні кейси ÷ фахівці з призначеними кейсами",t:null,ts:"PRD: [TBD]",d:-1,v:[31,33,36,38,41,40,42,44,36,38,39,41],ex:"Друга частина BO-6, робочий час на кейс: недостатньо даних, журнал часу ще не ведемо.",dec:"Зростання три тижні поспіль: керівник супроводу перерозподіляє кейси або просить людей. Ціль [TBD] після baseline.",who:"Керівник супроводу",mk:[[8,"12 кейсів передано іншій групі"]],fr:"Шлюз подій · 30.11, 02:00"},
+{id:"P1",l:"p",n:"Довідки, підписані в строк 5 днів (R2)",un:"%",f:"Довідки, підписані в строк ÷ довідки, строк яких закрився. Лише травми внаслідок дій противника; строк від підтвердженого надходження, перший день наступний",t:90,ts:"Крок III",d:1,v:[61,64,63,68,72,75,79,83,85,88,90,92],dec:"За 1 день до строку нагадуємо командиру; після строку супровід телефонує в частину. Сервіс нічого не блокує (R9).",who:"Командир, супровід",mk:[[3,"Увімкнено нагадування за 1 день"]],fr:"Заклади + СЕДО · 30.11, 02:00"},
+{id:"P2",l:"p",n:"Кейси з простроченим строком (довідка R2 або огляд ВЛК R3)",un:"",f:"Кейси, де строк минув, а події немає. Невідома дата відліку не рахується: це задача уточнення",t:0,ts:"Крок III",d:-1,v:[14,15,17,16,14,13,12,10,9,9,7,6],dec:"Кожен прострочений кейс стає задачею супроводу; понад 5 днів: нагадування начальнику штабу.",who:"Служба супроводу",mk:[[6,"Додано ескалацію на штаб"]],fr:"Шлюз подій · 30.11, 02:00"},
+{id:"P3",l:"p",n:"Пакети, повернені хоча б раз (BO-2)",un:"%",f:"Повернені пакети ÷ передані пакети; ВЛК і ОГД рахуємо окремо",t:10,ts:"PRD 2.12",d:-1,v:[34,33,35,31,30,28,26,24,22,19,18,16],ex:"На графіку пакети ВЛК (73 пакети за тиждень). ОГД: 4 пакети, менше 5, тому значення приховано.",dec:"Одна причина дає понад третину повернень: з автором документа (заклад або частина) оновлюємо чекліст чи шаблон.",who:"Власник продукту, автори документів",mk:[[5,"Чекліст ВЛК доповнено"]],fr:"Шлюз подій · 30.11, 02:00"},
+{id:"O1",l:"o",n:"Час до постанови ВЛК, індекс (BO-1)",un:"",f:"Медіана днів від поранення до постанови; перший тиждень пілоту = 100, ціль −30% = 70",t:70,ts:"PRD 2.12",d:-1,v:[100,101,99,98,97,95,93,92,90,88,87,85],ex:"Окремо: 38 незавершених кейсів (у медіану не входять); клінічний час лікування показуємо окремо, продукт його не скорочує.",dec:"Індекс не падає два місяці: дивимося, де маршрут найдовший (частина, пакет, ВЛК), і беремо в роботу цей етап.",who:"Власник продукту, керівництво",mk:[[6,"Запущено перевірку пакета до направлення"]],fr:"МІС ЗСУ · 29.11, 23:40"},
+{id:"O2",l:"o",n:"Документи пакета без ручної участі бійця (BO-5)",un:"%",f:"Документи, що дійшли до ВЛК без участі бійця чи родини ÷ усі документи пакета",t:80,ts:"PRD 2.12",d:1,v:[40,43,47,50,54,58,60,63,67,70,72,75],dec:"Документ часто потребує ручної участі: плануємо його джерело як окрему інтеграцію.",who:"Власник продукту",mk:[[8,"Підключено квитанції СЕДО"]],fr:"Шлюз подій + СЕДО · 30.11, 02:00"},
+{id:"O3",l:"o",n:"Боєць бачить перелік і етап кожного документа (BO-7)",un:"%",f:"Кейси з повним переліком і етапом кожного документа ÷ активні кейси",t:null,ts:"PRD: [TBD]",d:1,v:[55,58,62,66,70,72,76,78,80,83,85,86],dec:"Є документи без джерела: вирішуємо, ставити задачу уточнення чи підключати джерело. Ціль [TBD].",who:"Власник продукту",mk:[[4,"Додано статус «відправлено / отримано»"]],fr:"Шлюз подій · 30.11, 02:00"},
+{id:"O4",l:"o",n:"Підтверджені зупинки виплат через пропущений огляд (BO-3)",un:"",f:"Кількість підтверджених зупинок за тиждень. Вид виплати й підставу визначає уповноважений орган, а не таймер",t:0,ts:"PRD 2.12, якщо явище підтвердиться",d:-1,v:[3,2,3,2,2,1,2,1,1,0,1,null],dec:"Кожну зупинку розбираємо з фінслужбою. Якщо явище не підтвердиться, метрику знімаємо з дашборду.",who:"Власник продукту, фінслужба",mk:[[11,"Діє строк огляду 12 міс. (з 24.11)"]],fr:"Фінансові джерела · зведення за листопад не надійшло, дані не оновлено з 23.11",stale:1}
+];
+var LN={u:"Використання",p:"Процес",o:"Результат"};
+var ROLES=[{k:"all",n:"Керівництво",ids:M.map(function(m){return m.id}),note:"Усі метрики, лише агрегати."},
+{k:"sup",n:"Супровід",ids:["U1","U3","P1","P2","P3"],note:"Показники по призначених кейсах, нижче черга прострочених строків."},
+{k:"cmd",n:"Командир",ids:[],note:"Лише ваша частина: які довідки винні й до якого строку. Без діагнозів, медичних записів і строків лікування."},
+{k:"an",n:"Аналітик",ids:["P3","O1","O2","O3","O4"],note:"Агрегати; групи менше 5 кейсів приховано; деталізацію за частинами вимкнено до погодження."}];
+// вигадана черга: без імен, номерів частин і медичних даних
+var QS=[["К-0412","Довідка про обставини травми","Частина А","late","прострочено 3 дні"],["К-0397","Огляд ВЛК: дата початку лікування невідома","Частина Б","soon","задача уточнення"],["К-0420","Довідка про обставини травми","Частина В","late","прострочено 1 день"],["К-0388","Огляд ВЛК під час лікування (R3)","Частина А","soon","строк за 6 днів"]];
+var QC=[["К-0412","Довідка про обставини травми","late","прострочено 3 дні","Підпис командира"],["К-0431","Довідка про обставини травми","soon","строк завтра, 1.12","Складає начальник медслужби"],["К-0435","Довідка про обставини травми","soon","строк 4.12","Складає начальник медслужби"]];
+function fv(m,x){return x+(m.un==="%"?"%":"")}
+function tg(m){return '<span class="tag '+m.l+'">'+m.id+'</span>'}
+function tgt(m){return m.t==null?"[TBD]":(m.d>0?"≥ ":"≤ ")+fv(m,m.t)}
+var T1=document.querySelector("#t1 tbody"),T2=document.querySelector("#t2 tbody");
+T1.innerHTML=M.map(function(m){return "<tr><td>"+tg(m)+"</td><td>"+LN[m.l]+"</td><td>"+m.n+"</td><td>"+m.f+"</td><td>"+tgt(m)+"</td><td class=\"src\">"+m.ts+"</td></tr>"}).join("");
+T2.innerHTML=M.map(function(m){return "<tr><td>"+tg(m)+"</td><td>"+m.n+"</td><td>"+m.dec+"</td><td>"+m.who+"</td></tr>"}).join("");
+function wk(i){var d=new Date(2026,8,7+i*7);return d.getDate()+"."+("0"+(d.getMonth()+1)).slice(-2)}
+function known(m){return m.v.filter(function(x){return x!=null})}
+function spark(m){
+var W=280,H=92,p=8,a=known(m).concat(m.t==null?[]:[m.t]),mn=Math.min.apply(0,a),mx=Math.max.apply(0,a);
+if(mn===mx)mx+=1;var pd=(mx-mn)*.14;mn-=pd;mx+=pd;
+var X=function(i){return p+i*(W-2*p)/(m.v.length-1)},Y=function(v){return 8+(H-26)-(v-mn)/(mx-mn)*(H-26)};
+var pts=m.v.map(function(v,i){return v==null?"":X(i).toFixed(1)+","+Y(v).toFixed(1)}).filter(Boolean).join(" ");
+var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Динаміка: '+m.n+'">';
+if(m.t!=null)s+='<line x1="'+p+'" x2="'+(W-p)+'" y1="'+Y(m.t)+'" y2="'+Y(m.t)+'" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="5 4" opacity=".7"/>';
+s+='<polyline points="'+pts+'" fill="none" stroke="var(--c)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
+m.mk.forEach(function(k){var x=X(k[0]),y=m.v[k[0]]==null?H-30:Y(m.v[k[0]]);
+s+='<g><title>'+wk(k[0])+': '+k[1]+'</title><line x1="'+x+'" x2="'+x+'" y1="'+y+'" y2="'+(H-16)+'" stroke="var(--flag)" stroke-width="1" opacity=".6"/><path d="M'+x+' '+(y-6)+'l5 6l-5 6l-5 -6z" fill="var(--flag)" stroke="var(--card)" stroke-width="1.5"/></g>'});
+var li=m.v.length-1;while(m.v[li]==null)li--;
+s+='<circle cx="'+X(li)+'" cy="'+Y(m.v[li])+'" r="3.8" fill="var(--c)" stroke="var(--card)" stroke-width="1.5"/>';
+if(li<m.v.length-1)s+='<text class="ax" x="'+(W-p)+'" y="'+(Y(m.v[li])-8)+'" text-anchor="end">немає даних</text>';
+s+='<text class="ax" x="'+p+'" y="'+(H-3)+'">'+wk(0)+'</text><text class="ax" x="'+(W-p)+'" y="'+(H-3)+'" text-anchor="end">'+wk(11)+'</text></svg>';
+return s}
+// Ціль задано на 12 місяців (52 тижні). Статус порівнює поточне значення з рівномірним графіком
+// від першого тижня пілоту до цілі: на 12-му тижні ціль ще не мусить бути досягнута.
+function plan(m){var v0=known(m)[0],i=m.v.length-1;return v0+(m.t-v0)*i/52}
+function status(m,c){
+if(m.t==null)return '<span class="st na">ціль [TBD]</span>';
+if(m.d>0?c>=m.t:c<=m.t)return '<span class="st ok">✓ ціль досягнуто</span>';
+var p=Math.round(plan(m)),on=m.d>0?c>=p:c<=p,lim=(m.d>0?"≥ ":"≤ ")+fv(m,p);
+return on?'<span class="st ok">↗ на графіку до цілі</span><span class="dl">графік на цей тиждень: '+lim+' · ціль за 12 міс.: '+tgt(m)+'</span>'
+:'<span class="st no">✕ відстає від графіка: '+lim+'</span><span class="dl">ціль за 12 міс.: '+tgt(m)+'</span>'}
+function card(m){
+var n=m.v.length,c=m.v[n-1],pr=m.v[n-2],head;
+if(c==null){head='<b>—</b><span class="dl">недостатньо даних за останній тиждень</span><span class="st na">не оцінюємо</span>'}
+else{var df=c-pr,good=(df*m.d)>0,
+dl=df===0?"без змін за тиждень":(df>0?"▲ +":"▼ −")+Math.abs(df)+(m.un==="%"?" п.п.":"")+" за тиждень"+(good?" (краще)":" (гірше)"),
+st=status(m,c);
+head='<b>'+fv(m,c)+'</b><span class="dl">'+dl+'</span>'+st}
+var fl=m.mk.map(function(k){return "<b>◆</b> "+wk(k[0])+" "+k[1]}).join("; ");
+return '<article class="card '+m.l+'"><h3>'+tg(m)+' '+m.n+'</h3><div class="val">'+head+'</div>'+spark(m)+(m.ex?'<div class="ex">'+m.ex+'</div>':'')+'<div class="fl">'+fl+'</div><div class="fr'+(m.stale?' stale':'')+'">'+(m.stale?'⚠ ':'Оновлено: ')+m.fr+'</div><div class="dec"><b>Рішення:</b> '+m.dec+'</div></article>'}
+function queue(){return '<div class="queue"><h4>Черга: прострочені й найближчі строки (4 з 6)</h4>'+QS.map(function(q){return '<div class="qi"><b>'+q[0]+'</b><span>'+q[1]+'<small>'+q[2]+'</small></span><span class="'+q[3]+'">'+q[4]+'</span></div>'}).join("")+'</div>'}
+function cmdView(){var p1=M.filter(function(m){return m.id==="P1"})[0];
+return '<div class="cmd"><div class="queue"><h4>Довідки вашої частини</h4>'+QC.map(function(q){return '<div class="qi"><b>'+q[0]+'</b><span>'+q[1]+'<small>Зараз: '+q[4]+'</small></span><span class="'+q[2]+'">'+q[3]+'</span></div>'}).join("")+'</div>'+
+'<div class="queue" style="padding:12px 14px"><div class="fl">'+tg(p1)+' Довідки в строк 5 днів, ваша частина, листопад</div><div class="cmd big">88%</div><div class="fr">7 із 8 довідок. Ціль ≥ 90%. Дані станом на 30.11. Без графіків: цей вид відкривають із телефона.</div></div></div>'}
+var cur="all";
+function draw(){
+var r=ROLES.filter(function(x){return x.k===cur})[0],h="";
+document.getElementById("rolenote").textContent=r.note;
+document.getElementById("legend").style.visibility=cur==="cmd"?"hidden":"visible";
+if(cur==="cmd")h=cmdView();
+else{["u","p","o"].forEach(function(l){var ms=M.filter(function(m){return m.l===l&&r.ids.indexOf(m.id)>-1});
+if(ms.length)h+='<div class="lh"><span class="tag '+l+'">'+LN[l]+'</span></div><div class="grid">'+ms.map(card).join("")+'</div>'});
+if(cur==="sup")h+=queue()}
+document.getElementById("board").innerHTML=h;
+document.querySelectorAll("#roles button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.k===cur))})}
+var rb=document.getElementById("roles");
+ROLES.forEach(function(r){var b=document.createElement("button");b.type="button";b.textContent=r.n;b.dataset.k=r.k;b.onclick=function(){cur=r.k;draw()};rb.appendChild(b)});
+draw();
+}
+</script>
+</body>
+</html>
